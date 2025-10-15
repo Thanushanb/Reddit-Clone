@@ -1,0 +1,72 @@
+.article-card {
+    display: flex;
+    align-items: stretch;            /* strækker indhold til samme højde */
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+    background: #fff;
+    height: 120px;                   /* fast højde */
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.article-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* Billede */
+.article-image {
+    width: 160px;
+    height: 100%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+/* Tekstområde */
+.article-content {
+    flex: 1;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;  /* titlen øverst, footer nederst */
+    height: 100%;
+    box-sizing: border-box;
+}
+
+/* Titel */
+.article-title {
+    font-weight: 600;
+    line-height: 1.3;
+    font-size: 1rem;
+    margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    /* Tillad flere linjer men begræns dem */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;           /* max 2 linjer */
+    -webkit-box-orient: vertical;
+}
+
+/* Beskrivelse */
+.article-description {
+    opacity: 0.8;
+    font-size: 0.9em;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    /* Samme princip – tilpas antal linjer */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;           /* fx 2 linjer tekst */
+    -webkit-box-orient: vertical;
+}
+
+/* Footer */
+.article-footer {
+    opacity: 0.6;
+    font-size: 0.8em;
+    margin-top: auto;
+}

@@ -1,0 +1,196 @@
+/* Backdrop that covers entire screen and grays out background */
+.kr-modal-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.3s ease-out;
+    backdrop-filter: blur(4px);
+}
+
+/* Modal centered perfectly on screen */
+.kr-modal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(600px, 95vw);
+    max-height: 80vh;
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    z-index: 10001;
+    animation: modalSlideIn 0.3s ease-out;
+    overflow: hidden;
+}
+
+/* Modal header */
+.kr-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid #e5e7eb;
+    background: white;
+}
+
+.kr-modal-header h3 {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 600;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    position: relative;
+    display: inline-block;
+}
+
+/* Close button */
+.kr-modal-close {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    color: #666;
+    transition: all 0.2s ease;
+}
+
+.kr-modal-close:hover {
+    background: #f5f5f5;
+    color: #333;
+}
+
+/* Modal body */
+.kr-modal-body {
+    padding: 24px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+/* Form styling inside modal */
+.kr-modal-body h3 {
+    color: #1a1a1b;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 1.5rem;
+    text-align: center;
+    border-bottom: 2px solid #6407aa;
+    padding-bottom: 0.5rem;
+}
+
+.kr-modal-body input {
+    width: 100%;
+    padding: 14px 16px;
+    border: 2px solid #edeff1;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-family: inherit;
+    transition: all 0.3s ease;
+    background: #f8f9fa;
+    box-sizing: border-box;
+    margin-bottom: 1rem;
+    display: block;
+}
+
+.kr-modal-body input:focus {
+    outline: none;
+    border-color: #6407aa;
+    background: white;
+    box-shadow: 0 0 0 3px rgba(255, 69, 0, 0.1);
+}
+
+.kr-modal-body input::placeholder {
+    color: #7c7c7c;
+}
+
+/* Specific input styling */
+.kr-modal-body #title {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.kr-modal-body #content {
+    min-height: 100px;
+}
+
+.kr-modal-body #createPostButton {
+    width: 100%;
+    padding: 14px 24px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-top: 0.5rem;
+}
+
+.kr-modal-body #createPostButton:hover {
+    
+}
+
+/* Animations */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes modalSlideIn {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+}
+
+/* Hide scrollbar on body when modal is open */
+body.modal-open {
+    overflow: hidden;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    .kr-modal {
+        width: 95vw;
+        max-height: 90vh;
+        border-radius: 8px;
+    }
+
+    .kr-modal-header {
+        padding: 16px 20px;
+    }
+
+    .kr-modal-body {
+        padding: 20px;
+    }
+
+    .kr-modal-header h3 {
+        font-size: 1.2rem;
+    }
+
+    .kr-modal-body h3 {
+        font-size: 1.3rem;
+    }
+
+    .kr-modal-body input {
+        padding: 12px 14px;
+    }
+}

@@ -1,0 +1,82 @@
+@using kreddit_app.Data
+@inject ApiService apiService
+
+<div>
+    <br />
+    <h3>Create a post</h3>
+
+    <input placeholder="Title" id="title" @bind="title" />
+    <br />
+
+    <input placeholder="Author" id="forfatter" @bind="forfatter" />
+    <br />
+
+    <input placeholder="URL (optional - must start with http:// or https://)" id="url" @bind="url" />
+    <br />
+
+    <textarea placeholder="Content" id="content" @bind="content" rows="4"></textarea>
+    <br />
+
+    @if (showError)
+    {
+        <div style="color:#6407aa;margin:.25rem 0;">
+            @errorMessage
+        </div>
+    }
+
+    <button id="createPostButton" type="button" @onclick="CreateNewPost" disabled="@isLoading">
+        @(isLoading ? "Creating..." : "Create post")
+    </button>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnPostCreated { get; set; }
+    
+    private string? title;
+    private string? forfatter;
+    private string? url;
+    private string? content;
+
+    private bool isLoading = false;
+    private bool showError = false;
+    private string errorMessage = "";
+
+    private bool IsValidUrl(string? urlString)
+    {
+        if (string.IsNullOrWhiteSpace(urlString))
+            return true;
+            
+        return Uri.TryCreate(urlString, UriKind.Absolute, out Uri? uriResult) 
+            && (uriResult.Scheme == Uri.UriSchemeHttp || uriResult.Scheme == Uri.UriSchemeHttps);
+    }
+
+    private async Task CreateNewPost()
+    {
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(content))
+        {
+            errorMessage = "Please fill in both title and content";
+            showError = true;
+            return;
+        }
+
+        if (!IsValidUrl(url))
+        {
+            errorMessage = "URL must start with http:// or https://";
+            showError = true;
+            return;
+        }
+
+        showError = false;
+        isLoading = true;
+
+        await apiService.CreatePost(forfatter, title,content, url, upvotes: 0, downvotes: 0);
+        await OnPostCreated.InvokeAsync();
+        
+        title = null;
+        url = null;
+        content = null;
+        
+        isLoading = false;
+        StateHasChanged();
+    }
+}

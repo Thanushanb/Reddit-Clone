@@ -1,0 +1,168 @@
+<!-- 
+Notice how this route has a route parameter 'id'. This is how we can pass data to the route.
+See how the links are made in 'PostList.razor'.
+-->
+@page "/post/{id}"
+
+@using System.ComponentModel.Design
+@using kreddit_app.Data;
+@using Kreddit.Component
+@using Kreddit.Shared
+@using shared.Model;
+@inject NavigationManager Nav
+@inject ApiService apiService
+
+<PageTitle>Kreddit</PageTitle>
+
+<button @onclick="Back">← Tilbage</button>
+
+
+@if (Post is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+  
+    
+    <div class="contents">
+     
+        <p>
+            <strong>
+                User: @(Post.Forfatter ?? "Anonym")
+            </strong>
+        </p>
+        
+        <p>
+            <strong>
+                Votes: @(Post.Upvotes - Post.Downvotes)
+            </strong>
+        </p>
+        
+        <h3>
+            <strong>
+                @Post.Title
+            </strong>
+        </h3>
+        @if (!string.IsNullOrWhiteSpace(Post?.Url))
+        {
+            <ArticleCard Url="@Post.Url" />
+        }
+        <h7>
+            <strong>
+                @Post.Content
+            </strong>
+        </h7>
+       
+    </div>
+    
+    
+
+    <div class="contents">
+        <h4>Comments (@(Post.Comments?.Count ?? 0))</h4>
+        @if ((Post.Comments?.Count ?? 0) == 0)
+        {
+            <p>No comments yet.</p>
+        }
+        else
+        {
+            <table>
+                <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Created</th>
+                    <th>Comment</th>
+                    <th>Vote</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var comment in (Post.Comments ?? Enumerable.Empty<Comment>()))
+                {
+                    <tr>
+                        <td>@(comment.Forfatter ?? "Anonym")</td>
+                        <td class="date-cell">@comment.Created.ToString("MMM dd, yyyy")</td>
+                        <td>@comment.Text</td>
+                        <td>
+                            <div class="vote-buttons-horizontal">
+                                <button class="vote-btn upvote-btn" @onclick="() => UpvoteComment(comment.CommentId)">
+                                    <svg class="vote-icon" viewBox="0 0 24 24">
+                                        <path d="M12 4l9 9h-6v7H9v-7H3l9-9z"/>
+                                    </svg>
+                                </button>
+        
+                                <span class="vote-count">@(comment.Upvotes - comment.Downvotes)</span>
+        
+                                <button class="vote-btn downvote-btn" @onclick="() => DownvoteComment(comment.CommentId)">
+                                    <svg class="vote-icon" viewBox="0 0 24 24">
+                                        <path d="M12 20l-9-9h6V4h6v7h6l-9 9z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    </div>
+
+
+    <!-- This demonstrates how to pass in PostId to the component 'CreateComment'. See how 
+         it is used in the file CreateComment.razor -->
+    <CreateComment PostId="@PostId" OnCommentCreated="HandleCommentCreated" />
+
+}
+
+@code {
+    [Parameter]
+    public string Id { get; set; }
+    public int PostId { get { return int.Parse(Id); } }
+    public Post Post { get; set; }
+    public Comment Comment { get; set; }
+    private Post? Votedpost;
+    public Comment? Votedcomment;
+    
+    private Post[]? posts;
+    private int? animatingPostId;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        Post = await apiService.GetPost( PostId);
+    }
+    
+    private async Task HandleCommentCreated()
+    {
+        Post = await apiService.GetPost(PostId);
+        StateHasChanged();
+    }
+    
+    private async Task UpvoteComment(int commentId)
+    {
+        var updated = await apiService.UpvoteComment(PostId, commentId);
+        var index = Post.Comments.FindIndex(c => c.CommentId == commentId);
+        if (index >= 0)
+        {
+            Post.Comments[index] = updated;
+        }
+        StateHasChanged();
+    }
+
+    private async Task DownvoteComment(int commentId)
+    {
+        var updated = await apiService.DownvoteComment(PostId, commentId);
+        var index = Post.Comments.FindIndex(c => c.CommentId == commentId);
+        if (index >= 0)
+        {
+            Post.Comments[index] = updated;
+        }
+        StateHasChanged();
+    }
+
+    private async Task Back()
+    {
+        Nav.NavigateTo("/");
+    }
+    
+    
+}

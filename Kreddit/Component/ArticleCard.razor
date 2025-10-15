@@ -1,0 +1,89 @@
+@inject HttpClient Http
+
+@if (Card is null)
+{
+    <div class="article-loading">
+        <em>Indlæser artikel...</em>
+    </div>
+}
+else
+{
+    <a href="@Card.Url"
+       target="_blank"
+       rel="noopener"
+       class="article-card">
+        @if (!string.IsNullOrWhiteSpace(Card.ImageUrl))
+        {
+            <img src="@Card.ImageUrl" alt="" class="article-image" />
+        }
+        <div class="article-content">
+            <div class="article-title">@Card.Title</div>
+
+            @if (!string.IsNullOrWhiteSpace(Card.Description))
+            {
+                <div class="article-description">@Card.Description</div>
+            }
+
+            <div class="article-footer">
+                @Card.Publisher
+                @if (Card.Published is not null)
+                {
+                    <span> • @Card.Published?.ToLocalTime().ToString("dd MMM yyyy")</span>
+                }
+            </div>
+        </div>
+    </a>
+}
+
+@code {
+    [Parameter] public string? Url { get; set; }
+
+    private ArticleCardVm? Card;
+
+    private const string ApiKey = "e13a02e4ba26b8f81e5291bf1f58ea7c";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Url))
+            return;
+
+        Card = new ArticleCardVm { Url = Url, Title = Url }; // fallback
+
+        try
+        {
+            // 🔹 Opret HttpRequestMessage med header
+            using var request = new HttpRequestMessage(HttpMethod.Get, 
+                $"https://api.linkpreview.net/?q={Uri.EscapeDataString(Url)}");
+            
+            // 🔹 Tilføj API key i header
+            request.Headers.Add("X-Linkpreview-Api-Key", ApiKey);
+
+            using var response = await Http.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+
+            using var doc = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonDocument>(
+                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+            if (doc is null)
+                return;
+
+            string? Get(string name) => doc.RootElement.TryGetProperty(name, out var v) ? v.GetString() : null;
+
+            Card.Title       = Get("title")       ?? Card.Title;
+            Card.Description = Get("description");
+            Card.Publisher   = Get("url")?.Replace("https://", "").Replace("http://", "").Split('/')[0];
+            Card.ImageUrl    = Get("image");
+        }
+        catch { /* fallback */ }
+    }
+
+    private class ArticleCardVm
+    {
+        public string Url { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string? Description { get; set; }
+        public string? ImageUrl { get; set; }
+        public string? Publisher { get; set; }
+        public DateTime? Published { get; set; }
+    }
+}

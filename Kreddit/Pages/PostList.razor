@@ -1,0 +1,137 @@
+@inherits LayoutComponentBase
+
+@using kreddit_app.Data
+@using Kreddit.Component
+@using Kreddit.Shared
+@using shared.Model;
+@inject ApiService apiService
+
+@using Microsoft.Extensions.Configuration
+@inject IConfiguration Configuration
+
+
+<button class="create-post-btn" @onclick="ToggleModal">
+    + Create Post
+</button>
+
+@if (showModal)
+{
+    <div class="kr-modal-backdrop" @onclick="CloseModal"></div>
+
+    <div class="kr-modal" @onclick:stopPropagation>
+        <div class="kr-modal-header">
+            <h3>New Post</h3>
+            <button class="kr-modal-close" @onclick="CloseModal">✕</button>
+        </div>
+
+        <div class="kr-modal-body">
+            <CreatePost OnPostCreated="HandleCreated" />
+        </div>
+    </div>
+}
+
+
+
+@if (posts == null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <table>
+        <tr>
+            <th>Author</th>
+            <th>Created</th>
+            <th>Title</th>
+            <th>Link</th>
+            <th>Content</th>
+            <th>Comments</th>
+            <th colspan="2">Vote</th>
+        </tr>
+        @foreach (var post in posts)
+        {
+            <tr>
+                <td><a href="/post/@post.PostId">@post.Forfatter</a></td>
+                <td class="date-cell">@post.CreatedAt.ToString("MMM dd, yyyy")</td>
+                <td>@post.Title</td>
+                <td> @if (!string.IsNullOrWhiteSpace(post.Url))
+                     {
+                         <ArticleCard Url="@post.Url" />
+                     }
+                     else
+                     {
+                         <span>-</span>
+                     }
+                </td>
+                
+                <td>@(post.Content.Length > 50 ? post.Content.Substring(0, 50) + "..." : post.Content)</td>
+
+
+                <td>@post.Comments.Count</td>
+                <td>
+                    <div class="vote-buttons-horizontal">
+                        <button class="vote-btn upvote-btn" @onclick="() => Upvote(post.PostId)">
+                            <svg class="vote-icon" viewBox="0 0 24 24">
+                                <path d="M12 4l9 9h-6v7H9v-7H3l9-9z"/>
+                            </svg>
+                        </button>
+        
+                        <span class="vote-count">@(post.Upvotes - post.Downvotes)</span>
+        
+                        <button class="vote-btn downvote-btn" @onclick="() => Downvote(post.PostId)">
+                            <svg class="vote-icon" viewBox="0 0 24 24">
+                                <path d="M12 20l-9-9h6V4h6v7h6l-9 9z"/>
+                            </svg>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        }
+    </table>
+}
+
+@code {
+    private Post[]? posts;
+    private Post? votePost;
+    private Post? Newpost;
+    private bool showForm;
+    private bool showModal;
+    private void ToggleModal() => showModal = !showModal;
+    private void CloseModal() => showModal = false;
+
+    private async Task HandleCreated()
+    {
+        // Luk modal og opdatér listen når posten er oprettet
+        showModal = false;
+        posts = await apiService.GetPosts();
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        posts = await apiService.GetPosts();
+    }
+
+    private async Task Upvote(int id)
+    {
+        votePost = await apiService.UpvotePost(id);
+        var index = Array.FindIndex(posts, p => p.PostId == id);
+        if (index >= 0)
+        {
+            posts[index] = votePost;
+        }
+        StateHasChanged();
+    }
+
+    private async Task Downvote(int id)
+    {
+        votePost = await apiService.DownvotePost(id);
+        var index = Array.FindIndex(posts, p => p.PostId == id);
+        if (index >= 0)
+        {
+            posts[index] = votePost;
+        }
+        StateHasChanged();
+    }
+    
+}
