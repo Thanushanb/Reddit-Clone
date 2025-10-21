@@ -120,6 +120,7 @@
 
 .kr-modal-body #content {
     min-height: 100px;
+    min-width: 550px;
 }
 
 .kr-modal-body #createPostButton {

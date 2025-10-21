@@ -20,7 +20,7 @@ namespace WebServer.Service;
                 var authors = new[] { "Kristian","Søren","Mette","Ida","Jonas","Fatima","Noah","Alma","Oliver","Freja" };
                 var baseUrls = new[]
                 {
-                    "https://sport.tv2.dk/fodbold/2025-10-12-saadan-kommer-danmark-til-vm",
+                    "https://www.dr.dk/nyheder/seneste/trump-dumper-lort-fra-kong-trump-fly-mod-demonstranter-i-ny-ai-video",
                     "https://www.dr.dk/nyheder/folk-staar-i-koe-blive-en-del-af-usa-s-berygtede-immigrationshaer",
                     "https://www.bt.dk/royale/meghan-markle-delte-video-taet-paa-prinsesse-dianas-doedssted-jeg-formoder-at-harry-er-ekstremt-vred",
                     "https://www.bt.dk/int.-kendte/usaedvanligt-nyt-kendispar-defaar-os-virkelig-til-at-spaerre-oejnene-op"
@@ -28,7 +28,7 @@ namespace WebServer.Service;
                 
                 var titles = new[]
                 {
-                    "Kommer Danmark til VM? Her er alle scenarierne 🇩🇰⚽",
+                    "Han er så useriøs for en præsident 😭",
                     "Folk står i kø for at komme ind i USA’s berygtede immigrationshær 😬",
                     "Meghan Markle deler video tæt på Dianas dødssted 😳 Harry må være rasende",
                     "Nyt kendispar får nettet til at gå amok 😅 ingen så den komme!"
@@ -36,7 +36,7 @@ namespace WebServer.Service;
                 
                 var bodies = new[]
                 {
-                    "Jeg håber virkelig vi kvalificerer os denne gang. Det er næsten for vildt at tænke på, hvor meget det betyder for holdet og fansene. Hvis Hjulmand bare får styr på midtbanen, så tror jeg faktisk vi klarer den. 🇩🇰⚽",
+                    "Altså… hvad foregår der? Trump har lige postet en AI-video, hvor han flyver et jagerfly med “King Trump” skrevet på siden, iført en krone, og så smider han bogstaveligt talt lort ned over demonstranter.\n\nJeg ved godt, det “bare” er en AI-video og sikkert ment som en joke eller en provokation, men come on — det her er en siddende præsident. Det føles så absurd og uprofessionelt, som om alt bare er et meme nu.\n\nEr der overhovedet nogen, der tager ham seriøst længere? Eller er det bare mig, der stadig forventer en smule værdighed fra folk, der styrer et land? 😅",
                     "Det er så absurd og tragisk på samme tid. Folk står i kø for et system, der nærmest mishandler dem. Det siger alt om, hvor desperat mange er – og hvor fucked up USA’s immigration egentlig er. 😞",
                     "Wow… det der virker totalt ufølsomt. Selv hvis det ikke var med vilje, burde hun vide bedre. Diana var hans mor – det her må ramme Harry hårdt. 🤦‍♀️",
                     "Haha, jeg havde aldrig set *det* par komme 😅 Kendisser mixer på de mest random måder – men hey, hvis de er glade, hvorfor ikke?"

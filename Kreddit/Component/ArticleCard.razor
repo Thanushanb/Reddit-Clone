@@ -1,34 +1,29 @@
+@using System.Text.RegularExpressions
+@using System.Collections.Concurrent
 @inject HttpClient Http
 
-@if (Card is null)
+@if (isLoading)
 {
-    <div class="article-loading">
-        <em>Indlæser artikel...</em>
-    </div>
+    <div class="article-loading"><em>Indlæser artikel...</em></div>
 }
 else
 {
-    <a href="@Card.Url"
-       target="_blank"
-       rel="noopener"
-       class="article-card">
-        @if (!string.IsNullOrWhiteSpace(Card.ImageUrl))
+    <a href="@model.Url" target="_blank" rel="noopener" class="article-card">
+        @if (!string.IsNullOrWhiteSpace(model.ImageUrl))
         {
-            <img src="@Card.ImageUrl" alt="" class="article-image" />
+            <img src="@model.ImageUrl" alt="" class="article-image" onerror="this.style.display='none'" />
         }
         <div class="article-content">
-            <div class="article-title">@Card.Title</div>
-
-            @if (!string.IsNullOrWhiteSpace(Card.Description))
+            <div class="article-title">@model.Title</div>
+            @if (!string.IsNullOrWhiteSpace(model.Description))
             {
-                <div class="article-description">@Card.Description</div>
+                <div class="article-description">@model.Description</div>
             }
-
             <div class="article-footer">
-                @Card.Publisher
-                @if (Card.Published is not null)
+                @model.Publisher
+                @if (model.Published is not null)
                 {
-                    <span> • @Card.Published?.ToLocalTime().ToString("dd MMM yyyy")</span>
+                    <span> • @model.Published?.ToLocalTime().ToString("dd MMM yyyy")</span>
                 }
             </div>
         </div>
@@ -38,49 +33,273 @@ else
 @code {
     [Parameter] public string? Url { get; set; }
 
-    private ArticleCardVm? Card;
+    private LinkPreview model = new() { Url = "", Title = "" };
+    private bool isLoading = true;
 
-    private const string ApiKey = "e13a02e4ba26b8f81e5291bf1f58ea7c";
+    // 🚀 Nyt: cache + cancellation + sidste URL
+    private static readonly ConcurrentDictionary<string, LinkPreview> _cache = new();
+    private CancellationTokenSource? _cts;
+    private string? _last;
+    private LinkPreview _fallback = new() { Url = "", Title = "" };
 
     protected override async Task OnParametersSetAsync()
     {
-        if (string.IsNullOrWhiteSpace(Url))
-            return;
+        if (string.IsNullOrWhiteSpace(Url) || Url == _last) return;
 
-        Card = new ArticleCardVm { Url = Url, Title = Url }; // fallback
+        // cache-hit
+        if (_cache.TryGetValue(Url!, out var hit))
+        {
+            model = hit; isLoading = false; _last = Url; return;
+        }
+
+        // cancel igangværende
+        _cts?.Cancel(); _cts = new(); var ct = _cts.Token;
+
+        isLoading = true;
+        model = _fallback = CreateFallback();
 
         try
         {
-            // 🔹 Opret HttpRequestMessage med header
-            using var request = new HttpRequestMessage(HttpMethod.Get, 
-                $"https://api.linkpreview.net/?q={Uri.EscapeDataString(Url)}");
-            
-            // 🔹 Tilføj API key i header
-            request.Headers.Add("X-Linkpreview-Api-Key", ApiKey);
+            // kør alt parallelt og stop tidligt når vi har bedre end fallback
+            var tasks = new List<Task>
+            {
+                TryYouTube(ct),
+                TryOEmbed(ct),
+                TryFetchHtml(ct)
+            };
 
-            using var response = await Http.SendAsync(request);
-            response.EnsureSuccessStatusCode();
-
-            using var doc = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonDocument>(
-                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
-            if (doc is null)
-                return;
-
-            string? Get(string name) => doc.RootElement.TryGetProperty(name, out var v) ? v.GetString() : null;
-
-            Card.Title       = Get("title")       ?? Card.Title;
-            Card.Description = Get("description");
-            Card.Publisher   = Get("url")?.Replace("https://", "").Replace("http://", "").Split('/')[0];
-            Card.ImageUrl    = Get("image");
+            while (tasks.Count > 0)
+            {
+                var done = await Task.WhenAny(tasks);
+                tasks.Remove(done);
+                if (ct.IsCancellationRequested) return;
+                if (IsBetter(model, _fallback)) break;
+            }
         }
-        catch { /* fallback */ }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Console.WriteLine($"Fejl: {ex.Message}"); }
+        finally
+        {
+            if (!ct.IsCancellationRequested)
+            {
+                isLoading = false;
+                _last = Url;
+                _cache[Url!] = model; // gem i cache
+            }
+        }
     }
 
-    private class ArticleCardVm
+    // ————— HURTIGERE HJÆLPEMETODER —————
+    private static bool IsBetter(LinkPreview cur, LinkPreview fb) =>
+        !string.Equals(cur.Title, fb.Title, StringComparison.Ordinal) ||
+        !string.IsNullOrWhiteSpace(cur.Description) ||
+        (!string.IsNullOrWhiteSpace(cur.ImageUrl) && string.IsNullOrWhiteSpace(fb.ImageUrl)) ||
+        (!string.IsNullOrWhiteSpace(cur.Publisher) && cur.Publisher != fb.Publisher) ||
+        cur.Published is not null;
+
+    private async Task<string?> FastGet(string url, int timeoutMs, CancellationToken ct)
     {
-        public string Url { get; set; } = "";
-        public string Title { get; set; } = "";
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(timeoutMs);
+        try { return await Http.GetStringAsync(url, cts.Token); } catch { return null; }
+    }
+
+    // ————— DINE METODER (lettet og gjort hurtige) —————
+    private LinkPreview CreateFallback()
+    {
+        var uri = new Uri(Url!);
+        var host = uri.Host.Replace("www.", "");
+
+        return new LinkPreview
+        {
+            Url = Url!,
+            Title = FormatTitle(uri.AbsolutePath) ?? host,
+            Publisher = GetSiteName(host),
+            ImageUrl = GetFavicon(host)
+        };
+    }
+
+    private async Task TryYouTube(CancellationToken ct)
+    {
+        var videoId = ExtractYouTubeId();
+        if (videoId == null) return;
+
+        model.ImageUrl = $"https://img.youtube.com/vi/{videoId}/maxresdefault.jpg";
+        model.Publisher = "YouTube";
+
+        var json = await FastGet($"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={videoId}&format=json", 1200, ct);
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            model.Title = ExtractJson(json!, "title") ?? model.Title;
+            model.Publisher = ExtractJson(json!, "author_name") ?? model.Publisher;
+        }
+    }
+
+    private async Task TryOEmbed(CancellationToken ct)
+    {
+        var host = new Uri(Url!).Host.Replace("www.", "");
+        var providers = new Dictionary<string, string>
+        {
+            ["vimeo.com"] = "https://vimeo.com/api/oembed.json",
+            ["soundcloud.com"] = "https://soundcloud.com/oembed",
+            ["spotify.com"] = "https://open.spotify.com/oembed"
+        };
+
+        foreach (var (domain, endpoint) in providers)
+        {
+            if (!host.Contains(domain)) continue;
+            var json = await FastGet($"{endpoint}?url={Uri.EscapeDataString(Url!)}&format=json", 1500, ct);
+            if (string.IsNullOrWhiteSpace(json)) return;
+
+            model.Title = ExtractJson(json!, "title") ?? model.Title;
+            model.Publisher = ExtractJson(json!, "author_name") ?? model.Publisher;
+            model.ImageUrl = ExtractJson(json!, "thumbnail_url") ?? model.ImageUrl;
+            return;
+        }
+    }
+
+    private async Task TryFetchHtml(CancellationToken ct)
+    {
+        var proxies = new[]
+        {
+            $"https://api.allorigins.win/get?url={Uri.EscapeDataString(Url!)}",
+            $"https://corsproxy.io/?{Uri.EscapeDataString(Url!)}"
+        };
+
+        var tasks = proxies.Select(p => FastGet(p, 4000, ct)).ToList();
+        while (tasks.Count > 0)
+        {
+            var done = await Task.WhenAny(tasks); tasks.Remove(done);
+            var content = await done; if (string.IsNullOrWhiteSpace(content)) continue;
+
+            if (content.Contains("\"contents\"") && content.Contains("allorigins"))
+            {
+                var match = Regex.Match(content, "\"contents\"\\s*:\\s*\"(.+?)\"(?=,\"status\")", RegexOptions.Singleline);
+                if (match.Success) content = Regex.Unescape(match.Groups[1].Value);
+            }
+
+            var end = content.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+            var headOnly = end > 0 ? content[..(end + 7)] : content; // parse kun <head>
+
+            if (headOnly.Length > 100)
+            {
+                ParseHtml(headOnly);
+                if (IsBetter(model, _fallback)) return;
+            }
+        }
+    }
+
+    private void ParseHtml(string html)
+    {
+        model.Title = ExtractMeta(html, "og:title", "twitter:title", "title")
+                      ?? ExtractTitle(html)
+                      ?? model.Title;
+
+        model.Description = ExtractMeta(html, "og:description", "twitter:description", "description");
+
+        var img = ExtractMeta(html, "og:image", "twitter:image");
+        if (img != null) model.ImageUrl = MakeAbsolute(img);
+
+        model.Publisher = ExtractMeta(html, "og:site_name") ?? model.Publisher;
+
+        var date = ExtractMeta(html, "article:published_time", "datePublished");
+        if (DateTime.TryParse(date, out var published))
+            model.Published = published;
+    }
+
+    private string? ExtractMeta(string html, params string[] names)
+    {
+        foreach (var name in names)
+        {
+            var patterns = new[]
+            {
+                $"<meta\\s+(?:property|name)=['\"]?{name}['\"]?\\s+content=['\"]([^'\"]*)['\"]",
+                $"<meta\\s+content=['\"]([^'\"]*)['\"]\\s+(?:property|name)=['\"]?{name}['\"]?"
+            };
+
+            foreach (var pattern in patterns)
+            {
+                var match = Regex.Match(html, pattern, RegexOptions.IgnoreCase);
+                if (match.Success)
+                {
+                    var value = System.Net.WebUtility.HtmlDecode(match.Groups[1].Value.Trim());
+                    if (!string.IsNullOrWhiteSpace(value)) return value;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private string? ExtractTitle(string html)
+    {
+        var match = Regex.Match(html, "<title>([^<]+)</title>", RegexOptions.IgnoreCase);
+        return match.Success ? System.Net.WebUtility.HtmlDecode(match.Groups[1].Value.Trim()) : null;
+    }
+
+    private string? ExtractJson(string json, string key)
+    {
+        var match = Regex.Match(json, $"\"{key}\"\\s*:\\s*\"([^\"]+)\"");
+        return match.Success ? Regex.Unescape(match.Groups[1].Value) : null;
+    }
+
+    private string? ExtractYouTubeId()
+    {
+        var match = Regex.Match(Url!, @"(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})");
+        return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private string? FormatTitle(string path)
+    {
+        path = path.Trim('/');
+        if (string.IsNullOrWhiteSpace(path)) return null;
+
+        path = Regex.Replace(path, @"\.[^.]+$", "");
+        path = path.Replace("-", " ").Replace("_", " ").Replace("/", " › ");
+        return path.Length > 0 ? char.ToUpper(path[0]) + path.Substring(1) : null;
+    }
+
+    private string GetSiteName(string host)
+    {
+        var names = new Dictionary<string, string>
+        {
+            ["youtube.com"] = "YouTube", ["youtu.be"] = "YouTube",
+            ["tv2.dk"] = "TV 2", ["dr.dk"] = "DR",
+            ["bt.dk"] = "BT", ["eb.dk"] = "Ekstra Bladet",
+            ["politiken.dk"] = "Politiken"
+        };
+
+        foreach (var (domain, name) in names)
+            if (host.Contains(domain))
+                return name;
+
+        return host;
+    }
+
+    private string GetFavicon(string host)
+    {
+        if (host.Contains("youtube")) return "";
+        if (host.Contains("tv2.dk")) return "https://www.tv2.dk/assets/favicon/apple-touch-icon.png";
+        if (host.Contains("dr.dk")) return "https://www.dr.dk/drtv/images/ios/apple-touch-icon.png";
+
+        return $"https://www.google.com/s2/favicons?domain={host}&sz=128";
+    }
+
+    private string MakeAbsolute(string url)
+    {
+        if (url.StartsWith("//")) return "https:" + url;
+        if (url.StartsWith("http")) return url;
+
+        var uri = new Uri(Url!);
+        return url.StartsWith("/")
+            ? $"{uri.Scheme}://{uri.Host}{url}"
+            : $"{uri.Scheme}://{uri.Host}/{url.TrimStart('/')}";
+    }
+
+    private class LinkPreview
+    {
+        public required string Url { get; set; }
+        public required string Title { get; set; }
         public string? Description { get; set; }
         public string? ImageUrl { get; set; }
         public string? Publisher { get; set; }
