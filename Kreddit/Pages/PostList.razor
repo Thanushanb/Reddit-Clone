@@ -45,7 +45,6 @@ else
             <th>Title</th>
             <th>Link</th>
             <th>Content</th>
-            <th>Comments</th>
             <th colspan="2">Vote</th>
         </tr>
         @foreach (var post in posts)
@@ -65,9 +64,7 @@ else
                 </td>
                 
                 <td>@(post.Content.Length > 50 ? post.Content.Substring(0, 50) + "..." : post.Content)</td>
-
-
-                <td>@post.Comments.Count</td>
+                
                 <td>
                     <div class="vote-buttons-horizontal">
                         <button class="vote-btn upvote-btn" @onclick="() => Upvote(post.PostId)">
@@ -101,7 +98,6 @@ else
 
     private async Task HandleCreated()
     {
-        // Luk modal og opdatér listen når posten er oprettet
         showModal = false;
         posts = await apiService.GetPosts();
         StateHasChanged();

@@ -4,7 +4,6 @@ See how the links are made in 'PostList.razor'.
 -->
 @page "/post/{id}"
 
-@using System.ComponentModel.Design
 @using kreddit_app.Data;
 @using Kreddit.Component
 @using Kreddit.Shared
@@ -56,8 +55,6 @@ else
        
     </div>
     
-    
-
     <div class="contents">
         <h4>Comments (@(Post.Comments?.Count ?? 0))</h4>
         @if ((Post.Comments?.Count ?? 0) == 0)
@@ -105,8 +102,7 @@ else
             </table>
         }
     </div>
-
-
+    
     <!-- This demonstrates how to pass in PostId to the component 'CreateComment'. See how 
          it is used in the file CreateComment.razor -->
     <CreateComment PostId="@PostId" OnCommentCreated="HandleCommentCreated" />
@@ -117,10 +113,9 @@ else
     [Parameter]
     public string Id { get; set; }
     public int PostId { get { return int.Parse(Id); } }
-    public Post Post { get; set; }
+    public Post? Post { get; set; }
     public Comment Comment { get; set; }
     private Post? Votedpost;
-    public Comment? Votedcomment;
     
     private Post[]? posts;
     private int? animatingPostId;
@@ -163,6 +158,4 @@ else
     {
         Nav.NavigateTo("/");
     }
-    
-    
 }

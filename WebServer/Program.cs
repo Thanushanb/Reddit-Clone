@@ -122,7 +122,3 @@ app.MapPut("/api/posts/{postId:int}/comments/{commentId:int}/downvote",
     });
 
 app.Run();
-
-
-
-

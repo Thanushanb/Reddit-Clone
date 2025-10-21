@@ -1,6 +1,7 @@
 @using System.Text.RegularExpressions
 @using System.Collections.Concurrent
 @inject HttpClient Http
+@using System.Linq
 
 @if (isLoading)
 {
@@ -36,7 +37,6 @@ else
     private LinkPreview model = new() { Url = "", Title = "" };
     private bool isLoading = true;
 
-    // 🚀 Nyt: cache + cancellation + sidste URL
     private static readonly ConcurrentDictionary<string, LinkPreview> _cache = new();
     private CancellationTokenSource? _cts;
     private string? _last;
@@ -46,13 +46,11 @@ else
     {
         if (string.IsNullOrWhiteSpace(Url) || Url == _last) return;
 
-        // cache-hit
         if (_cache.TryGetValue(Url!, out var hit))
         {
             model = hit; isLoading = false; _last = Url; return;
         }
 
-        // cancel igangværende
         _cts?.Cancel(); _cts = new(); var ct = _cts.Token;
 
         isLoading = true;
@@ -60,7 +58,6 @@ else
 
         try
         {
-            // kør alt parallelt og stop tidligt når vi har bedre end fallback
             var tasks = new List<Task>
             {
                 TryYouTube(ct),
@@ -84,12 +81,11 @@ else
             {
                 isLoading = false;
                 _last = Url;
-                _cache[Url!] = model; // gem i cache
+                _cache[Url!] = model;
             }
         }
     }
 
-    // ————— HURTIGERE HJÆLPEMETODER —————
     private static bool IsBetter(LinkPreview cur, LinkPreview fb) =>
         !string.Equals(cur.Title, fb.Title, StringComparison.Ordinal) ||
         !string.IsNullOrWhiteSpace(cur.Description) ||
@@ -104,7 +100,6 @@ else
         try { return await Http.GetStringAsync(url, cts.Token); } catch { return null; }
     }
 
-    // ————— DINE METODER (lettet og gjort hurtige) —————
     private LinkPreview CreateFallback()
     {
         var uri = new Uri(Url!);
@@ -160,32 +155,17 @@ else
 
     private async Task TryFetchHtml(CancellationToken ct)
     {
-        var proxies = new[]
+        var proxyUrl = $"https://corsproxy.io/?{Uri.EscapeDataString(Url!)}";
+        
+        var content = await FastGet(proxyUrl, 5000, ct);
+        if (string.IsNullOrWhiteSpace(content)) return;
+
+        var end = content.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+        var headOnly = end > 0 ? content[..(end + 7)] : content;
+
+        if (headOnly.Length > 100)
         {
-            $"https://api.allorigins.win/get?url={Uri.EscapeDataString(Url!)}",
-            $"https://corsproxy.io/?{Uri.EscapeDataString(Url!)}"
-        };
-
-        var tasks = proxies.Select(p => FastGet(p, 4000, ct)).ToList();
-        while (tasks.Count > 0)
-        {
-            var done = await Task.WhenAny(tasks); tasks.Remove(done);
-            var content = await done; if (string.IsNullOrWhiteSpace(content)) continue;
-
-            if (content.Contains("\"contents\"") && content.Contains("allorigins"))
-            {
-                var match = Regex.Match(content, "\"contents\"\\s*:\\s*\"(.+?)\"(?=,\"status\")", RegexOptions.Singleline);
-                if (match.Success) content = Regex.Unescape(match.Groups[1].Value);
-            }
-
-            var end = content.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
-            var headOnly = end > 0 ? content[..(end + 7)] : content; // parse kun <head>
-
-            if (headOnly.Length > 100)
-            {
-                ParseHtml(headOnly);
-                if (IsBetter(model, _fallback)) return;
-            }
+            ParseHtml(headOnly);
         }
     }
 

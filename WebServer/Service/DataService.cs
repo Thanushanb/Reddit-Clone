@@ -12,6 +12,8 @@ namespace WebServer.Service;
         {
             this.db = db;
         }
+        
+        //Data
         public void SeedData()
         {
             if (!db.Posts.Any())
@@ -88,7 +90,7 @@ namespace WebServer.Service;
             return db.Comments.FirstOrDefault(c => c.CommentId == id);
         }
 
-        // Opret et post (returtekst beholdes for minimal ændring)
+        // Opret et post 
         public Post CreatePost(string forfatter, string url, string title, string content, int upvotes, int downvotes)
         {
             var post = new Post
@@ -104,8 +106,10 @@ namespace WebServer.Service;
 
             db.Posts.Add(post);
             db.SaveChanges();
-            return post;  // ✅ Returnerer Post objektet
+            return post; 
         }
+        
+        // Opret et Comment
         public Comment CreateComment(string text, int postId, string  forfatter, int upvotes, int downvotes )
         {
             var post = db.Posts.FirstOrDefault(p => p.PostId == postId);
@@ -124,6 +128,8 @@ namespace WebServer.Service;
             db.SaveChanges();
             return comment;
         }
+        
+        // Upvote en Post
 
         public async Task<Post?>UpvotePost(int id)
         {
@@ -134,7 +140,8 @@ namespace WebServer.Service;
             await db.SaveChangesAsync();
             return post;
         }
-
+        
+        // Downvote en Post
         public async Task<Post?> DownvotePost(int id)
         {
             var post = db.Posts.FirstOrDefault(p => p.PostId == id);
@@ -144,8 +151,8 @@ namespace WebServer.Service;
             await db.SaveChangesAsync();
             return post;
         }
-
         
+        // Upvote en Comment
         public async Task<Comment?> UpvoteComment(int postId, int commentId)
         {
             var comment = db.Comments.FirstOrDefault(c => c.PostId == postId && c.CommentId == commentId);
@@ -155,7 +162,8 @@ namespace WebServer.Service;
             await db.SaveChangesAsync();
             return comment;
         }
-
+        
+        // DownVote en Comment
         public async Task<Comment?> DownvoteComment( int postId, int commentId )
         {
             var comment = db.Comments.FirstOrDefault(c => c.PostId == postId && c.CommentId == commentId);
@@ -165,6 +173,4 @@ namespace WebServer.Service;
             await db.SaveChangesAsync();
             return comment;
         }
-        
-        
     }
